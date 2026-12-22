@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<script>const mode=new URLSearchParams(location.search).get("obs");if(["dock","overlay"].includes(mode))document.documentElement.className=mode;</script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>겨우디의 크리스마스 트리</title>
+<meta name="description" content="시청자 닉네임을 크리스마스 트리에 걸고 방송용 PNG로 저장하세요.">
+<link rel="stylesheet" href="style.css?v=4">
+</head>
+<body>
+<header class="topbar">
+ <div class="brand"><span class="brand-mark">✳</span><div><strong>겨우디의 크리스마스 트리</strong><small>WINTER'S CHRISTMAS</small></div></div>
+ <div class="head-actions"><span id="saveStatus" class="saved">저장 준비</span><button id="present" class="outline">방송 화면</button><button id="download" class="primary"><span class="down">↓</span> 투명 PNG 저장</button></div>
+</header>
+<main class="workspace">
+ <aside class="sidebar">
+<section class="editor connect">
+<div class="section-heading"><h2>OBS 연결</h2><span id="syncStatus">연결 준비</span></div>
+<div class="links"><button class="outline" id="dockURL">조작 독 주소 복사</button><button class="outline" id="overlayURL">출력 주소 복사</button></div>
+<p>두 주소 모두 같은 OBS에 등록하세요. 출력은 브라우저 소스 1080 × 1920, 입력은 사용자 지정 브라우저 독을 사용하세요. 브라우저마다 트리가 따로 저장됩니다.</p>
+<p>연결되지 않으면 OBS에서 출력 소스의 상호작용 창을 클릭한 뒤 닉네임을 입력하고 Enter를 누르세요. 입력 중인 글자는 숨겨집니다.</p>
+<input id="copyFallback" readonly hidden aria-label="복사할 주소">
+</section>
+  <section class="editor"><div id="dockStatus" role="status">트리 조작</div>
+   <div class="section-heading"><h2>장식 추가</h2><span class="mini-tag">닉네임</span></div>
+   <form id="addForm">
+    <label for="nickname">시청자 닉네임</label>
+    <div class="input-wrap"><input id="nickname" maxlength="24" placeholder="닉네임을 입력하세요" autocomplete="off" required><span id="charCount">0/24</span></div>
+    <label>장식 모양</label>
+    <div class="shape-options" role="group" aria-label="장식 모양">
+     <button type="button" data-shape="ball" class="shape selected"><span class="shape-preview ball"></span>볼 장식</button>
+     <button type="button" data-shape="tag" class="shape"><span class="shape-preview tag"></span>이름표</button>
+     <button type="button" data-shape="heart" class="shape"><span class="shape-preview heart">♥</span>하트</button>
+    </div>
+    <label>장식 색상</label>
+    <div id="colors" class="colors" role="group" aria-label="장식 색상"></div>
+    <button type="submit" class="primary add"><span>+</span> 트리에 장식 걸기</button>
+   </form>
+   <div id="selection" class="selection" hidden>
+    <div class="section-heading"><h3>선택한 장식 수정</h3><button id="deselect" class="quiet">닫기</button></div>
+    <input id="editName" maxlength="24" aria-label="선택한 장식 닉네임">
+    <div class="edit-actions"><button id="apply" class="outline">이름 · 모양 · 색상 적용</button><button id="deleteSelected" class="danger">삭제</button></div>
+   </div>
+  </section>
+  <section class="editor settings">
+    <h2>트리 설정</h2>
+    <div class="size-heading"><label for="treeScale">트리 크기</label><output id="sizeValue" for="treeScale">72%</output></div>
+    <input type="range" min="40" max="95" step="1" id="treeScale" aria-label="트리 크기">
+    <div class="range-labels"><span>작게</span><span>크게</span></div>
+    <div class="switch-row"><label for="showText">제목·하단 문구 표시</label><input type="checkbox" id="showText"></div>
+    <div id="textSettings">
+    <label for="title">상단 제목</label><input id="title" maxlength="40">
+    <label for="subtitle">하단 문구</label><input id="subtitle" maxlength="65"></div>
+    <div class="switch-row"><label for="snow">눈 내리는 효과</label><input type="checkbox" id="snow"></div>
+    <div class="switch-row"><label for="countLabel">참여 인원 표시</label><input type="checkbox" id="countLabel"></div>
+  </section>
+ </aside>
+ <div class="main-area">
+  <div class="panel-header"><div><h1>우리의 크리스마스 트리</h1><p>방송 화면에 겹쳐 쓸 수 있는 세로형 투명 트리</p></div><span class="resolution"><i></i> 1080 × 1920</span></div>
+  <section class="stage-card">
+   <div class="stage-toolbar"><span><span class="live-dot"></span> 실시간 미리보기</span><div><button id="rearrange" class="quiet" title="장식을 자동으로 정렬">자동 정렬</button><button id="clear" class="quiet danger-text">초기화</button></div></div>
+   <div id="stage" class="stage">
+    <canvas id="treeCanvas" width="1080" height="1920" aria-label="크리스마스 트리 이미지 및 닉네임 장식 미리보기"></canvas>
+    <div id="presentHint">ESC 키로 방송 화면 종료</div>
+   </div>
+   <div class="stage-footer"><span>장식을 드래그해 이동하세요. 체크무늬는 PNG에 포함되지 않습니다.</span><span id="capacity">0 / 45개</span></div>
+  </section>
+  <section class="viewer-card">
+   <div class="section-heading"><div class="list-heading"><h2>트리에 걸린 장식</h2><span id="countBadge">0</span></div><button id="demo" class="quiet">예시 장식 추가</button></div>
+   <div id="viewerList" class="viewer-list"></div>
+  </section>
+ </div>
+</main>
+<div id="toast" role="status"></div>
+<script src="app.js?v=4"></script>
+</body>
+</html>
