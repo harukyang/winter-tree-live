@@ -141,7 +141,7 @@ function receive(next){
 }
 function address(type){
  const u=new URL(location.pathname,location.origin);
- if(type!=='edit')u.searchParams.set('obs',type)
+ if(type!=='edit'){u.searchParams.set('obs',type);u.searchParams.set('v','6')}
  u.hash=type==='overlay'?'view='+readKey:'edit='+key
  return u.href
 }
@@ -181,7 +181,7 @@ async function poll(){
  setTimeout(poll,output?1200:3000)
 }
 async function create(fresh){
- if(busy||queued)return
+ if(busy||queued||(!fresh&&active))return
  if(fresh&&!confirm('기존 관리 주소를 보관했나요? 새 빈 트리를 엽니다.'))return
  const previous=key;busy=true;document.body.inert=true
  key=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('')
