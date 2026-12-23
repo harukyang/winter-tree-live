@@ -16,9 +16,12 @@
  <aside class="sidebar">
 <section class="editor connect">
 <div class="section-heading"><h2>OBS 연결</h2><span id="syncStatus">연결 준비</span></div>
-<div class="links"><button class="outline" id="dockURL">조작 독 주소 복사</button><button class="outline" id="overlayURL">출력 주소 복사</button></div>
-<p>두 주소 모두 같은 OBS에 등록하세요. 출력은 브라우저 소스 1080 × 1920, 입력은 사용자 지정 브라우저 독을 사용하세요. 브라우저마다 트리가 따로 저장됩니다.</p>
-<p>연결되지 않으면 OBS에서 출력 소스의 상호작용 창을 클릭한 뒤 닉네임을 입력하고 Enter를 누르세요. 입력 중인 글자는 숨겨집니다.</p>
+<button id="create" class="primary" style="width:100%">내 트리 만들기</button>
+<div id="controls" hidden><div class="links"><button class="outline" id="dockURL">조작 독 주소 복사</button><button class="outline" id="overlayURL">출력 주소 복사</button></div>
+<button class="quiet" id="editURL">관리 주소 복사</button><button class="quiet" id="fresh">새 트리 만들기</button></div>
+<p id="guide">최초 1회 내 트리 만들기를 누른 뒤 새 출력 주소를 OBS에 넣으세요. 기존 기기에 저장한 장식도 함께 연결됩니다. 닉네임은 출력 주소를 가진 사람에게 보입니다.</p>
+<details><summary>OBS 설정 및 파일 다운로드</summary>브라우저 소스에 출력 주소를 넣고 1080 × 1920으로 설정하세요. 조작 독 주소는 사용자 지정 브라우저 독에 등록하세요.
+<a href="https://winterd-christmas-tree.tintedoffer4.chatgpt.site/Winter-OBS.zip" download>기존 Windows 로컬 버전</a><a href="https://winterd-christmas-tree.tintedoffer4.chatgpt.site/source.zip" download>외부 호스팅용 소스 다운로드</a></details>
 <input id="copyFallback" readonly hidden aria-label="복사할 주소">
 </section>
   <section class="editor"><div id="dockStatus" role="status">트리 조작</div>
@@ -72,6 +75,6 @@
  </div>
 </main>
 <div id="toast" role="status"></div>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

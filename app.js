@@ -1,6 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id), canvas=$("treeCanvas"), ctx=canvas.getContext("2d"), W=1080,H=1920;
-const KEY="winter-tree-obs-day", palette=[
+const KEY="winterd-tree-v1", ROOM="winterd-tree-room-v2", API=location.hostname==="harukyang.github.io"?"https://winterd-christmas-tree.tintedoffer4.chatgpt.site/api/tree":"/api/tree", palette=[
  {name:"크리스마스 레드",hex:"#b72d42",light:"#f27886",dark:"#72182b"},
  {name:"샴페인 골드",hex:"#ba8d39",light:"#f3d690",dark:"#76521b"},
  {name:"로즈 핑크",hex:"#d16a8c",light:"#ffc1d0",dark:"#8b3557"},
@@ -9,14 +9,20 @@ const KEY="winter-tree-obs-day", palette=[
  {name:"펄 화이트",hex:"#e4e2d9",light:"#fffef4",dark:"#96968f"}];
 const defaultState=()=>({title:"겨우디와 함께하는 크리스마스",subtitle:"우츠동과 함께 만든 특별한 크리스마스",treeScale:72,showText:false,snow:false,countLabel:false,version:2,items:[]});
 const output=mode==="overlay", params=new URLSearchParams(location.hash.slice(1));
-let key="";
+let key=params.get(output?"view":"edit")||"",readKey="",rev="",busy=false,queued="",active=false,blocked=false;
+if(!key&&!output&&mode!=="dock")try{
+ const saved=localStorage.getItem(ROOM);
+ if(/^[a-f0-9]{64}$/.test(saved||"")){key=saved;history.replaceState(null,"","#edit="+key)}
+}catch{}
 const statusLabel=t=>{$("syncStatus").textContent=$("dockStatus").textContent=$("saveStatus").textContent=t};
 let state=defaultState(),needsMigration=false;
-try{const raw=JSON.parse(localStorage.getItem(KEY)||"null");if(raw&&Array.isArray(raw.items)){state={...state,...raw,items:raw.items.slice(0,45).filter(x=>x&&typeof x.name==="string")};if(raw.version!==2){needsMigration=true;state.version=2;state.treeScale=72;state.showText=false;state.snow=false;state.countLabel=false;state.items.forEach(o=>o.manual=false);}state.treeScale=clamp(Number(state.treeScale)||72,40,95);}}catch{}
+if(!key&&!output&&mode!=="dock")try{const raw=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem("winter-tree-obs-day")||"null");if(raw&&Array.isArray(raw.items)){state={...state,...raw,items:raw.items.slice(0,45).filter(x=>x&&typeof x.name==="string")};if(raw.version!==2){needsMigration=true;state.version=2;state.treeScale=72;state.showText=false;state.snow=false;state.countLabel=false;state.items.forEach(o=>o.manual=false);}state.treeScale=clamp(Number(state.treeScale)||72,40,95);}}catch{}
 let currentShape="ball",currentColor=0,selected=null,drag=null,toastTimer=null,ready=false,frame=0,lastTime=0,presenting=false;
 const bg=new Image();bg.onload=()=>{ready=true;draw();};bg.onerror=()=>{toast("트리 배경을 불러오지 못했습니다.");draw();};bg.src="tree.png?v=2";
 function persist(){
- try{localStorage.setItem(KEY,JSON.stringify(state));statusLabel("기기 저장됨")}catch{statusLabel("저장 실패")}
+ if(output)return;
+ if(!key){try{localStorage.setItem(KEY,JSON.stringify(state));statusLabel("기기 저장됨")}catch{}return}
+ if(active){queued=JSON.stringify(state);sendChanges()}
 }
 function toast(message){$("toast").textContent=message;$("toast").classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").classList.remove("show"),2400);}
 const id=()=>globalThis.crypto?.randomUUID?.()??String(Date.now()+Math.random());
@@ -133,17 +139,70 @@ function receive(next){
  $("sizeValue").textContent=state.treeScale+"%";$("textSettings").hidden=!state.showText;
  renderList();draw(true);
 }
-statusLabel("기기 저장 전용")
-window.addEventListener("storage",e=>{if(e.key===KEY&&e.newValue)receive(JSON.parse(e.newValue))})
-for(const view of ["dock","overlay"])$(view+"URL").onclick=async()=>{
- const u=new URL(location.pathname,location.origin);u.searchParams.set("obs",view)
- try{await navigator.clipboard.writeText(u.href);toast("주소를 복사했습니다.")}catch{const f=$("copyFallback");f.hidden=false;f.value=u.href;f.select()}
+function address(type){
+ const u=new URL(location.pathname,location.origin);
+ if(type!=='edit')u.searchParams.set('obs',type)
+ u.hash=type==='overlay'?'view='+readKey:'edit='+key
+ return u.href
 }
-if(output){
- document.title="트리 출력"
- const input=document.createElement("input");input.maxLength=24;input.autocomplete="off"
- input.style.cssText="position:fixed;top:0;left:0;opacity:0;width:1px;height:1px;pointer-events:none"
- document.body.append(input);document.addEventListener("click",()=>input.focus())
- input.onkeydown=e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==="Escape")input.value=""
- if(e.key==="Enter"&&input.value.trim()&&addItem(input.value.trim(),"ball",state.items.length%6)){input.value="";changed()}}
+async function api(method='GET',body){
+ const r=await fetch(API,{method,cache:'no-store',headers:{'X-Tree-Key':key,'X-Tree-Role':output?'view':'edit','Content-Type':'application/json'},body})
+ if(!r.ok)throw Error(String(r.status))
+ return r.json()
 }
+function connected(r){
+ rev=r.rev;readKey=r.read;active=true;if(!output)try{localStorage.setItem(ROOM,key)}catch{};$('controls').hidden=false;$('create').hidden=true;
+ $('guide').textContent='관리·조작 주소를 가진 사람은 트리를 수정할 수 있습니다. 관리 주소를 따로 보관하고 방송에는 출력 주소만 사용하세요.';
+ statusLabel('클라우드 연결됨')
+}
+async function sendChanges(){
+ if(!queued||busy||blocked)return
+ busy=true;let value=queued;queued='';statusLabel('저장 중')
+ try{let r=await api('PUT',JSON.stringify({state:JSON.parse(value),rev}));rev=r.rev;statusLabel('저장 완료')}
+ catch(e){if(e.message==='409'){queued='';statusLabel('다른 창에서 수정됨 · 다시 불러오는 중');location.reload();return}
+ queued=queued||value;statusLabel('저장 실패 · 재시도 중');setTimeout(()=>{busy=false;sendChanges()},2500);return}
+ busy=false;sendChanges()
+}
+async function poll(){
+ if(!busy&&!queued&&!drag&&!$('editName').matches(':focus')){
+ const before=rev,requestKey=key
+ try{const r=await api()
+ if(requestKey!==key){setTimeout(poll,1200);return}
+ if(!busy&&!queued&&!drag&&before===rev&&rev!==r.rev){receive(r.state);connected(r)}
+ if(!busy&&!queued)statusLabel('클라우드 연결됨')
+ document.body.inert=false
+ }catch(e){statusLabel(e.message==='404'?'주소를 확인하세요':'연결 재시도 중');
+ if(e.message==='404'&&!active&&!output&&mode!=='dock'){
+  try{localStorage.removeItem(ROOM)}catch{}
+  history.replaceState(null,'',location.pathname);key='';location.reload();return
+ }
+ }
+ }
+ setTimeout(poll,output?1200:3000)
+}
+async function create(fresh){
+ if(busy||queued)return
+ if(fresh&&!confirm('기존 관리 주소를 보관했나요? 새 빈 트리를 엽니다.'))return
+ const previous=key;busy=true;document.body.inert=true
+ key=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('')
+ statusLabel('트리 생성 중')
+ try{
+ const next=fresh?defaultState():state
+ const r=await api('PUT',JSON.stringify({state:next,rev:''}))
+ receive(next);connected(r);history.pushState(null,'',address('edit'));toast('개인 트리가 생성되었습니다. 관리 주소를 보관하세요.');if(!previous)poll()
+ }catch{key=previous;statusLabel('생성 실패 · 다시 시도');toast('트리 생성에 실패했습니다. 잠시 후 다시 시도하세요.')}
+ busy=false;document.body.inert=false
+}
+$('create').onclick=()=>create(false);$('fresh').onclick=()=>create(true)
+for(const type of ['edit','dock','overlay'])$(type+'URL').onclick=async()=>{
+ const url=address(type);$('copyFallback').hidden=true
+ try{await navigator.clipboard.writeText(url);toast('주소를 복사했습니다.')}catch{let f=$('copyFallback');f.hidden=false;f.value=url;f.select()}
+}
+window.addEventListener('popstate',()=>location.reload())
+if(output){canvas.style.pointerEvents='none';document.title='트리 출력'}
+if(key){document.body.inert=true;statusLabel('불러오는 중');poll()}
+else if(output||mode==='dock'){
+ window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue)receive(JSON.parse(e.newValue))})
+ try{receive(JSON.parse(localStorage.getItem(KEY)))}catch{}
+ statusLabel('이전 주소 · 새 출력/조작 주소 필요')
+}else statusLabel('내 트리 만들기 필요')
