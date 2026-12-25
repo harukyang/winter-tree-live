@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="방송용 크리스마스 갸차. 메뉴와 확률을 설정하고 OBS에서 실시간으로 출력하세요."><meta name="theme-color" content="#0b231c"><title>겨우디의 크리스마스 갸차</title>
+<script>if(new URLSearchParams(location.search).get('obs')==='overlay')document.documentElement.className='overlay';</script>
+<style>
+:root{color-scheme:dark;font-family:"Noto Sans KR","Malgun Gothic",system-ui,sans-serif;color:#f8f1dc;background:#0a1915;--gold:#f2d28e;--muted:#a6b9aa;--panel:#102720;--line:#2b4438;--red:#a51b32}
+*{box-sizing:border-box}body{margin:0;min-height:100vh}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.45}button:focus-visible,input:focus-visible{outline:2px solid #efd293;outline-offset:2px}[hidden]{display:none!important}
+.topbar{min-height:76px;display:flex;align-items:center;gap:28px;justify-content:space-between;padding:16px 3.2vw;border-bottom:1px solid #2a4136;background:#0d211a;position:sticky;top:0;z-index:10}.brand{display:flex;align-items:center;gap:13px}.brand-mark{width:43px;height:43px;border:1px solid #a98247;border-radius:50%;display:grid;place-items:center;color:#ffdc8a;font-size:27px;background:#203b30}.brand strong{display:block;font-size:19px;letter-spacing:-.04em}.brand small{display:block;font-size:10px;letter-spacing:.18em;color:#c5aa79;margin-top:4px}.connection{display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end}.status{font-size:13px;color:var(--muted);margin-right:6px}.status.ok{color:#91e4ab}.status.bad{color:#ffad9e}
+.button{border:1px solid transparent;border-radius:9px;padding:10px 15px;font-size:14px;font-weight:750;white-space:nowrap;transition:background .15s,transform .15s}.button:not(:disabled):active{transform:translateY(1px)}.primary{color:#2e210d;background:#edce88;border-color:#f8dda7}.primary:not(:disabled):hover{background:#ffe7b4}.secondary{background:#18362b;border-color:#3c6651;color:#f9f1dd}.secondary:not(:disabled):hover{background:#224738}.quiet,.link{color:#bfcabf;background:transparent;border-color:#394d42}.quiet:not(:disabled):hover,.link:not(:disabled):hover{color:#fff4d9;background:#1a382c}.link{border-color:transparent;color:var(--gold);padding:6px 0}
+.workspace{max-width:1460px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.03fr);gap:20px;padding:26px 3.2vw 40px}.panel{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:17px;box-shadow:0 10px 36px #0003;overflow:hidden}.section-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:24px 25px 17px}.section-head h1,.section-head h2{margin:0;color:#fff6df;font-size:21px;letter-spacing:-.045em}.section-head p{color:var(--muted);margin:5px 0 0;font-size:14px}
+.preview .stage{margin:0 20px;border-radius:12px;border:1px solid #355042;background:radial-gradient(ellipse at 50% 55%,#305d40 0%,#142d24 43%,#0b1d16 84%);min-height:480px;height:clamp(480px,54vw,630px);display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden;padding:18px 16px 12px;gap:7px}
+.stage-glow{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 40%,#ffdb8323,transparent 47%);}
+.machine-wrap{position:relative;width:min(68%,350px);aspect-ratio:1086/1448;isolation:isolate;flex:none;transform-origin:center 76%;filter:drop-shadow(0 10px 14px #0006)}.machine,.knob{position:absolute;display:block;width:100%;height:100%;object-fit:contain;inset:0;pointer-events:none}.knob{clip-path:ellipse(14.4% 10.8% at 50% 67.2%);transform-origin:50% 67.2%;opacity:0;z-index:2}.chamber{position:absolute;inset:28% 15% 43%;overflow:hidden;pointer-events:none;border-radius:32%;opacity:0}.chamber i{position:absolute;border-radius:50%;width:21%;aspect-ratio:1;box-shadow:inset 0 0 3px #fffa,0 0 10px #ffe8a84d;background:radial-gradient(circle at 30% 25%,#fff9cd 0 9%,#ffc857 30%,#bf6d07 80%);left:var(--x);top:var(--y);animation-delay:var(--d)}
+.chamber i:after,.drop-capsule:after{content:"";position:absolute;left:0;right:0;top:49%;height:5%;border-radius:50%;background:#f9d985;box-shadow:0 1px 2px #7c3b1b}.chamber i:nth-child(1){--x:9%;--y:8%;--d:-.02s}.chamber i:nth-child(2){--x:38%;--y:45%;--d:-.24s;background:radial-gradient(circle at 30% 25%,#ffeacf 0 7%,#be293a 30%,#680a1d 80%)}.chamber i:nth-child(3){--x:69%;--y:2%;--d:-.43s;background:radial-gradient(circle at 30% 25%,#e8ffdd 0 7%,#37a86d 30%,#075a39 80%)}.chamber i:nth-child(4){--x:15%;--y:64%;--d:-.28s;background:radial-gradient(circle at 30% 25%,#fff 0 7%,#d7e2e4 30%,#818e9a 80%)}.chamber i:nth-child(5){--x:59%;--y:24%;--d:-.18s}.chamber i:nth-child(6){--x:50%;--y:5%;--d:-.34s;background:radial-gradient(circle at 30% 25%,#ffcee0 0 7%,#d83a48 30%,#8f1324 80%)}
+.drop-capsule{position:absolute;width:18%;aspect-ratio:1;left:41%;top:82%;border-radius:50%;background:radial-gradient(circle at 26% 21%,#fffbd8 0 8%,#ffe995 19%,#f0ad35 44%,#c26b0d 82%);box-shadow:inset 0 0 4px #fff8ba,0 5px 13px #0008,0 0 18px #ffe6a172;opacity:0;transform:scale(.2);z-index:4}.drop-capsule span{position:absolute;left:13%;top:13%;width:22%;height:12%;border-radius:50%;background:#fffb;transform:rotate(-30deg)}.magic{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:3}.magic i{position:absolute;font-style:normal;color:#fff6c3;text-shadow:0 0 12px #ffb400;font-size:clamp(15px,4vw,36px);left:var(--x);top:var(--y);transform:scale(.5);animation-delay:var(--d)}.magic i:nth-child(1){--x:-3%;--y:33%;--d:0s}.magic i:nth-child(2){--x:96%;--y:36%;--d:-.2s}.magic i:nth-child(3){--x:8%;--y:16%;--d:-.5s}.magic i:nth-child(4){--x:87%;--y:12%;--d:-.1s}.magic i:nth-child(5){--x:0%;--y:70%;--d:-.4s}.magic i:nth-child(6){--x:92%;--y:68%;--d:-.3s}.magic i:nth-child(7){--x:27%;--y:91%;--d:-.6s}.magic i:nth-child(8){--x:70%;--y:91%;--d:-.7s}
+.result-slot{z-index:5;width:min(94%,480px);min-height:88px;display:grid;place-items:center;position:relative}.idle-result{color:#b9cbb9;font-size:15px}.drawing-result{display:flex;gap:11px;align-items:center;font-weight:800;color:#ffe2a3;letter-spacing:.03em;font-size:21px;text-shadow:0 0 16px #ffb33166}.mini-spinner{width:20px;height:20px;display:block;border:3px solid #dcb76751;border-top-color:#ffe6a5;border-radius:50%;animation:spin .65s linear infinite}.result-card{width:100%;text-align:center;position:relative;background:linear-gradient(180deg,#ad2536,#590e1f);border:2px solid #f4d481;border-radius:14px;box-shadow:inset 0 0 0 3px #802b2b,0 0 24px #efba5b5c,0 8px 25px #0006;padding:10px 14px 9px;color:#fff6e1;animation:appear .45s cubic-bezier(.23,1.45,.6,1)}.result-flag{color:#ffe1a0;font-size:12px;letter-spacing:.25em;font-weight:800}.winner{font-size:clamp(23px,3vw,39px);font-weight:900;line-height:1.24;overflow-wrap:anywhere;max-height:3.75em;overflow:hidden;text-shadow:0 2px 4px #4c0e10}.result-snow{color:#edce8a;font-size:10px;margin-top:3px}
+.stage.drawing .machine-wrap{animation:shake 3.5s linear both;animation-delay:var(--seek,0s)}.stage.drawing .knob{opacity:1;animation:turn 3.5s ease-in-out both;animation-delay:var(--seek,0s)}.stage.drawing .chamber{animation:chamber 3.5s both;animation-delay:var(--seek,0s)}.stage.drawing .chamber i{animation:shuffle .55s ease-in-out infinite alternate;animation-delay:calc(var(--d) + var(--seek,0s))}.stage.drawing .drop-capsule{animation:drop 3.5s ease both;animation-delay:var(--seek,0s)}.stage.drawing .magic{animation:chamber 3.5s both;animation-delay:var(--seek,0s)}.stage.drawing .magic i{animation:twinkle .7s linear infinite alternate;animation-delay:calc(var(--d) + var(--seek,0s))}.stage.revealed .machine-wrap{animation:settle .5s ease-out}
+@keyframes shake{0%,100%{transform:rotate(0deg)}8%,24%,40%,56%{transform:translateY(-2%) rotate(-2deg)}16%,32%,48%,64%{transform:translateY(0) rotate(2deg)}75%,90%{transform:translateY(-1%) rotate(0)}}@keyframes turn{0%{transform:rotate(0deg)}68%,100%{transform:rotate(720deg)}}@keyframes chamber{0%,100%{opacity:0}11%,67%{opacity:.77}76%{opacity:0}}@keyframes shuffle{from{transform:translate(-8%,15%) rotate(-35deg)}to{transform:translate(14%,-25%) rotate(45deg)}}@keyframes drop{0%,62%{opacity:0;transform:translateY(-18%) scale(.1)}66%{opacity:1;transform:translateY(-12%) scale(.6)}80%{opacity:1;transform:translateY(70%) rotate(40deg) scale(1.1)}96%,100%{opacity:1;transform:translateY(108%) rotate(100deg) scale(.92)}}@keyframes twinkle{from{transform:scale(.45);opacity:.2}to{transform:scale(1.2);opacity:1}}@keyframes spin{to{transform:rotate(360deg)}}@keyframes appear{from{transform:scale(.72) translateY(10px);opacity:0}to{transform:scale(1);opacity:1}}@keyframes settle{0%{transform:scale(1.02)}100%{transform:scale(1)}}
+.preview-footer{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:12px;padding:10px 22px 13px}
+.controls{padding-bottom:22px;align-self:start}.controls .section-head{padding-bottom:20px}.table-head,.menu-row{display:grid;grid-template-columns:minmax(0,1fr) 105px 35px;align-items:center;gap:10px;padding:0 25px}.table-head{font-size:12px;font-weight:700;color:#c1d1bf;margin-bottom:7px}.items{display:flex;flex-direction:column;gap:8px;max-height:336px;overflow:auto;padding:2px 0}.menu-row input{min-width:0;width:100%;background:#0b2019;border:1px solid #3a5948;color:#fff6e2;padding:10px 11px;border-radius:8px;font-size:15px;font-weight:650}.menu-row input[type=number]{text-align:right;font-variant-numeric:tabular-nums}.menu-row .remove{display:grid;place-items:center;width:35px;height:35px;border:1px solid #49483a;background:#302d22;color:#dfc19d;border-radius:7px;font-size:19px}.menu-row .remove:hover{color:#ffc5b8;border-color:#934e47}.probability{margin:18px 25px 0}.probability-head{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:650}.probability-head strong{font-size:18px;color:#aee4b4;font-variant-numeric:tabular-nums}.probability-head strong.bad{color:#ffae97}.track{display:flex;gap:2px;overflow:hidden;height:10px;background:#0b1c16;border-radius:99px;margin-top:9px}.track span{border-radius:99px;transition:width .2s;min-width:0}.hint{color:#adc1ae;font-size:13px;line-height:1.55;margin:10px 0}.hint.bad{color:#ffc1aa}.actions{display:flex;gap:9px;justify-content:flex-end;padding:5px 25px 13px}.draw{display:flex;align-items:center;justify-content:center;gap:10px;background:linear-gradient(180deg,#d63b43,#af1b30);border:1px solid #f7cc85;color:#fff8e4;margin:0 25px;width:calc(100% - 50px);height:56px;font-size:20px;box-shadow:0 5px 15px #0004}.draw:not(:disabled):hover{background:linear-gradient(180deg,#ed5359,#c82637)}.draw-icon{color:#ffde87;font-size:26px}.controls #save-feedback{margin:9px 25px 14px;min-height:20px}.notice{margin:0 25px;padding:15px;background:#0d2119;border:1px solid #35523f;border-radius:10px;color:#b9c7b3;font-size:12px;line-height:1.7}.notice strong{font-size:13px;color:#f2d392}.notice ol{margin:6px 0;padding-left:19px}
+.history{grid-column:1/-1}.history-list{padding:0 25px 22px;display:flex;flex-wrap:wrap;gap:8px}.history-chip{border:1px solid #425443;padding:9px 12px;background:#0b2018;border-radius:7px;color:#f8e9c1;display:flex;gap:12px;align-items:center;font-size:14px}.history-chip small{color:#a9beab;font-size:12px}.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#2a392b;border:1px solid #d8b475;color:#fff5dd;z-index:30;box-shadow:0 7px 18px #0006;border-radius:10px;padding:13px 19px;max-width:90vw;font-size:14px}.toast.bad{border-color:#f28472;color:#ffe1d6}.toast a{color:inherit}#overlay-error{display:none}
+.overlay,.overlay body{background:transparent!important;min-height:100%;height:100%;overflow:hidden;color-scheme:normal}.overlay .admin-only,.overlay .stage-glow,.overlay .idle-result{display:none!important}.overlay .workspace{padding:0;margin:0;display:block;max-width:none;width:100%;height:100%;}.overlay .preview{background:none;border:0;border-radius:0;box-shadow:none;width:100%;height:100%;overflow:hidden}.overlay .preview .stage{margin:0;background:none;border:0;border-radius:0;min-height:0;height:100vh;width:100vw;flex-direction:column;justify-content:center;gap:2vh;padding:2vh 3vw;overflow:hidden}.overlay .machine-wrap{width:min(80vw,48vh);filter:drop-shadow(0 8px 16px #0003)}.overlay .result-slot{width:min(88vw,47vh);min-height:13vh}.overlay .drawing-result{font-size:clamp(20px,4vw,54px);text-shadow:0 2px 6px #170c00,0 0 17px #ffca60}.overlay .mini-spinner{width:4vw;height:4vw;border-width:5px}.overlay .result-card{padding:2vh 2vw 1.6vh;border-width:5px;border-radius:3vw;box-shadow:inset 0 0 0 6px #802b2b,0 0 30px #efba5b7a,0 12px 26px #0005}.overlay .result-flag{font-size:clamp(14px,3vw,34px)}.overlay .winner{font-size:clamp(26px,6vw,74px);line-height:1.15}.overlay .result-snow{font-size:2vw}.overlay .magic i{font-size:7vw}
+@media(max-width:830px){.topbar{position:relative;align-items:flex-start;flex-direction:column;gap:12px;padding:16px}.connection{justify-content:flex-start}.workspace{display:flex;flex-direction:column;padding:16px;gap:14px}.preview .stage{min-height:430px;height:clamp(430px,115vw,570px)}.machine-wrap{width:min(63%,325px)}.section-head{padding:19px 17px 14px}.table-head,.menu-row{padding:0 17px;grid-template-columns:minmax(0,1fr) 85px 35px}.probability,.notice,.controls #save-feedback{margin-left:17px;margin-right:17px}.actions{padding-left:17px;padding-right:17px}.draw{margin-left:17px;width:calc(100% - 34px)}.preview .stage{margin:0 12px}.history-list{padding:0 17px 17px}}
+.overlay #overlay-error:not(:empty){display:block;position:fixed;bottom:6vh;left:10vw;right:10vw;text-align:center;color:#fff6de;background:#491c22df;padding:16px;border:1px solid #c68b5f;border-radius:12px;font-size:clamp(16px,2.8vw,28px)}
+
+/* PNG pixels are fully transparent outside the machine; OBS has no panel, tint or backdrop. */
+.overlay .machine-wrap{filter:none}
+.overlay .stage,.overlay .preview,.overlay .workspace{background:transparent!important}
+.preview-footer{gap:12px;flex-wrap:wrap}
+.preview-footer a{text-decoration:none}
+.sound-controls{display:flex;align-items:center;gap:12px;margin:12px 25px 0;flex-wrap:wrap}
+.sound-controls span{font-size:13px;color:var(--muted);line-height:1.45}
+@media(max-width:830px){.sound-controls{margin-left:17px;margin-right:17px}}
+
+/* OBS only: 150% of the previous (v3) result-card size.
+   Preserve multiline wrapping and do not clip long result names. */
+.overlay .result-slot{width:min(66vw,35.25vh);min-height:9.75vh;flex-shrink:0}
+.overlay .result-card{padding:1.5vh 1.5vw 1.2vh;border-width:3.75px;border-radius:2.25vw;box-shadow:inset 0 0 0 4.5px #802b2b,0 0 22.5px #efba5b7a,0 9px 19.5px #0005;overflow:visible}
+.overlay .result-flag{font-size:clamp(10.5px,min(2.25vw,1.275vh),25.5px)}
+.overlay .winner{font-size:clamp(19.5px,min(4.5vw,2.55vh),55.5px);line-height:1.2;max-height:none;overflow:visible;overflow-wrap:anywhere;word-break:keep-all}
+.overlay .result-snow{font-size:min(1.5vw,.9vh)}
+.overlay .drawing-result{font-size:clamp(10px,min(2vw,1.3vh),27px);gap:6px;white-space:nowrap}
+.overlay .mini-spinner{width:min(2vw,1.3vh);height:min(2vw,1.3vh);border-width:2.5px;flex-shrink:0}
+.sound-route-label{display:flex;align-items:center;gap:8px;font-size:14px;color:#f8f1dc;flex-wrap:wrap}
+#sound-route{font:inherit;color:#f8f1dc;background:#112b21;border:1px solid #3c6651;border-radius:7px;padding:8px 10px;max-width:100%}
+.sound-controls #sound-status{flex-basis:100%;margin:0}
+
+</style></head>
+<body>
+<header class="topbar admin-only">
+ <div class="brand"><span class="brand-mark" aria-hidden="true">✳</span><div><strong>겨우디의 크리스마스 갸차</strong><small>WINTER'S CHRISTMAS</small></div></div>
+ <div class="connection"><span id="connection" class="status">연결 중…</span><button id="copy-observer" class="button primary" disabled>OBS 출력 주소 복사</button><button id="open-observer" class="button secondary" disabled>출력 화면 열기</button></div>
+</header>
+<main class="workspace">
+ <section class="preview panel">
+  <div class="section-head admin-only"><div><h1>크리스마스 캡슐 뽑기</h1><p>송출 미리보기</p></div><button class="button quiet" id="clear-result" disabled>결과 숨기기</button></div>
+  <div id="stage" class="stage" aria-live="polite">
+   <div class="stage-glow"></div>
+   <div class="machine-wrap" id="machine-wrap">
+    <img class="machine" src="https://winterd-christmas-gacha.tintedoffer4.chatgpt.site/machine.png" alt="크리스마스 장식 캡슐 뽑기 머신">
+    <img class="knob" src="https://winterd-christmas-gacha.tintedoffer4.chatgpt.site/machine.png" alt="" aria-hidden="true">
+    <div class="chamber" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="drop-capsule" id="drop-capsule" aria-hidden="true"><span></span></div>
+    <div class="magic" aria-hidden="true"><i>✦</i><i>✧</i><i>✦</i><i>✧</i><i>✦</i><i>✧</i><i>✦</i><i>✧</i></div>
+   </div>
+   <div id="result-slot" class="result-slot">
+    <div id="idle-result" class="idle-result">뽑기를 시작해 주세요</div>
+    <div id="drawing-result" class="drawing-result" hidden><span class="mini-spinner"></span> 캡슐 뽑는 중…</div>
+    <div id="reveal" class="result-card" hidden><div class="result-flag">✦ 당첨 ✦</div><div id="winner" class="winner"></div><div class="result-snow" aria-hidden="true">✧ · ✦ · ✧</div></div>
+   </div>
+  </div>
+  <div class="preview-footer admin-only"><span>1080 × 1920 · 투명 배경</span><a class="button link" href="https://winterd-christmas-gacha.tintedoffer4.chatgpt.site/machine.png" target="_blank" rel="noopener noreferrer">PNG 저장</a><button class="button link" id="copy-editor" disabled>관리 주소 복사</button><button class="button link" id="open-github" disabled>GitHub 관리 화면 열기</button></div>
+ </section>
+ <section class="controls panel admin-only">
+  <div class="section-head"><div><h2>룰렛 메뉴 설정</h2><p>메뉴별 당첨 확률을 %로 입력하세요. 각 뽑기는 독립적으로 진행됩니다.</p></div><button id="add-item" class="button secondary">+ 메뉴 추가</button></div>
+  <div class="table-head"><span>당첨 메뉴</span><span>확률 (%)</span><span></span></div>
+  <div id="items" class="items"></div>
+  <div class="probability"><div class="probability-head"><span>확률 합계</span><strong id="total">100%</strong></div><div class="track" id="distribution" aria-label="확률 분포"></div><p id="probability-note" class="hint"></p></div>
+  <div class="actions"><button id="normalize" class="button secondary">100%로 맞추기</button><button id="save" class="button secondary" disabled>설정 저장</button></div>
+  <button id="draw" class="button draw" disabled><span class="draw-icon" aria-hidden="true">✦</span><span>뽑기 돌리기</span></button>
+  <div class="sound-controls"><label class="sound-route-label" for="sound-route">효과음 출력<select id="sound-route"><option value="editor">관리 화면 (데스크톱 오디오)</option><option value="obs">OBS 브라우저 소스</option></select></label><button id="preview-sound" class="button secondary" type="button">효과음 미리 듣기</button><span id="sound-status" aria-live="polite">관리 화면에서 자동 재생 · OBS 데스크톱 오디오를 켜 주세요.</span></div>
+  <p id="save-feedback" class="hint" aria-live="polite">처음 접속할 때 자동으로 전용 뽑기방이 생성됩니다.</p>
+  <div class="notice"><strong>OBS에 연결하는 방법</strong><ol><li>출력 주소를 복사합니다.</li><li>OBS 브라우저 소스에 붙여넣고 너비 1080, 높이 1920을 설정합니다.</li><li>효과음 출력은 관리 화면(권장) 또는 OBS 소스 중 하나를 선택하세요. 관리 화면은 OBS 데스크톱 오디오를 켜 주세요. OBS 소스는 브라우저 소스 속성에서 OBS를 통해 오디오 제어를 켜세요.</li><li>이 화면에서 뽑기를 돌리면 송출 화면도 애니메이션과 효과음을 함께 재생합니다.</li></ol>관리 주소는 방송 화면에 공개하지 마세요.</div>
+ </section>
+ <section class="history panel admin-only"><div class="section-head"><div><h2>최근 당첨 내역</h2><p id="history-count">0회 뽑기</p></div><button id="clear-history" class="button quiet" disabled>내역 초기화</button></div><div id="history-list" class="history-list"><p class="hint">아직 당첨 내역이 없습니다.</p></div></section>
+</main>
+<div id="toast" class="toast admin-only" hidden role="status"></div><span id="overlay-error" aria-live="polite"></span>
+<audio id="draw-sfx" src="https://winterd-christmas-gacha.tintedoffer4.chatgpt.site/draw-sfx-v3.mp3" preload="auto" aria-hidden="true"></audio>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const output=new URLSearchParams(location.search).get('obs')==='overlay';
+const GITHUB_PAGE='https://harukyang.github.io/winter-tree-live/gacha/';
+const external=location.origin===new URL(GITHUB_PAGE).origin;
+const API_ORIGIN=external?'https://winterd-christmas-gacha.tintedoffer4.chatgpt.site':location.origin;
+const KEY='winter-gacha-edit-v1',token=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('');
+const validKey=v=>/^[0-9a-f]{64}$/.test(v||'');
+const uid=()=>crypto.randomUUID?.()||token().slice(0,32);
+const clone=v=>JSON.parse(JSON.stringify(v));
+const percent=v=>Number((v/100).toFixed(2))+'%';
+const colors=['#dc5c62','#dfbb69','#69bd98','#89b9dc','#ca87ac','#b6c99b','#9b8bdc','#ef9d72'];
+const fallback=[['산타걸 포즈',3000],['크리스마스 애교',2500],['겨우디의 심쿵 멘트',2000],['산타걸 댄스',1500],['특별 사진 포즈',800],['스페셜 리액션',200]];
+let key=new URLSearchParams(location.hash.slice(1)).get(output?'view':'edit')||'',readKey='',rev='',state={menus:[],event:null,history:[],count:0};
+let draft=fallback.map(([label,weight])=>({id:uid(),label,weight})),dirty=false,connected=false,busy=false,polling=false,offset=0,toastTimer,phaseTimer,lastPhase='',lastHistory='';
+if(!output&&!validKey(key)){
+ try{key=localStorage.getItem(KEY)||''}catch{}
+ if(!validKey(key))key=token();
+}
+if(!output){
+ try{localStorage.setItem(KEY,key)}catch{}
+ if(!location.hash.includes('edit='))history.replaceState(null,'',location.pathname+location.search+'#edit='+key);
+}
+const now=()=>Date.now()+offset;
+const active=()=>!!state.event&&now()<state.event.revealAt;
+// Choose exactly one audio route per draw; the initiating editor can unlock
+// playback directly from the user's click even if an OBS browser blocks autoplay.
+const sfx=$('draw-sfx'),routeControl=$('sound-route');
+let soundEvent='',ownSoundEvent='',soundBlocked=false,unlocking=false,audioGeneration=0;
+let soundRoute='editor';
+if(!output){
+ try{if(localStorage.getItem('winter-gacha-sound-route')==='obs')soundRoute='obs'}catch{}
+ routeControl.value=soundRoute;
+}
+function routeHint(message){
+ if(output)return;
+ $('sound-status').textContent=message||(soundRoute==='editor'?'관리 화면에서 자동 재생 · OBS 데스크톱 오디오를 켜 주세요.':'OBS 브라우저 소스에서 자동 재생 · 필요하면 상호작용에서 머신을 한 번 클릭하세요.');
+}
+function shouldPlay(event){
+ return output?event.soundRoute!=='editor':event.soundRoute==='editor'&&ownSoundEvent===event.id;
+}
+function primeAudio(){
+ if(unlocking)return;
+ unlocking=true;
+ const generation=++audioGeneration;
+ sfx.pause();sfx.volume=0;
+ try{sfx.currentTime=0}catch{}
+ // This call itself is synchronous in the click handler, not after a fetch.
+ sfx.play().then(()=>{
+  if(generation===audioGeneration){sfx.pause();try{sfx.currentTime=0}catch{}sfx.volume=1;soundBlocked=false;}
+ }).catch(()=>{}).finally(()=>{unlocking=false});
+}
+function playEventSound(event,retry=false){
+ if(!event||!shouldPlay(event)||(!retry&&soundEvent===event.id))return;
+ const time=now()-event.startAt;
+ if(time<0||time>=4600)return;
+ soundEvent=event.id;
+ const generation=++audioGeneration;
+ const play=()=>{
+  if(state.event?.id!==event.id||generation!==audioGeneration)return;
+  const elapsed=Math.max(0,(now()-event.startAt)/1000);
+  if(elapsed>=4.6)return;
+  sfx.pause();sfx.volume=1;soundBlocked=false;sfx.dataset.playback='starting';
+  try{sfx.currentTime=elapsed}catch{}
+  sfx.play().then(()=>{
+   sfx.dataset.playback='playing';routeHint('효과음 재생 중');
+  }).catch(()=>{
+   soundBlocked=true;sfx.dataset.playback='blocked';
+   routeHint('효과음 재생이 차단되었습니다. 미리 듣기를 눌러 소리를 확인하세요.');
+  });
+ };
+ if(sfx.readyState>=1)play();else{sfx.addEventListener('loadedmetadata',play,{once:true});sfx.load();}
+}
+sfx.addEventListener('ended',()=>{sfx.dataset.playback='ended';if(!output){$('preview-sound').textContent='효과음 미리 듣기';routeHint();}});
+if(output){
+ $('stage').addEventListener('pointerdown',()=>{
+  if(soundBlocked&&state.event&&shouldPlay(state.event)&&now()<state.event.startAt+4600){playEventSound(state.event,true);return;}
+  if(!sfx.paused||unlocking||active())return;
+  primeAudio();
+ });
+}else{
+ routeControl.addEventListener('change',()=>{
+  soundRoute=routeControl.value==='obs'?'obs':'editor';
+  try{localStorage.setItem('winter-gacha-sound-route',soundRoute)}catch{}
+  routeHint();
+ });
+ routeHint();
+}
+
+function notify(message,error=false){
+ if(output)return;
+ $('toast').textContent=message;$('toast').hidden=false;$('toast').classList.toggle('bad',error);
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3300);
+}
+function status(message,ok=false,error=false){
+ if(output)return;const el=$('connection');el.textContent=message;el.className='status'+(ok?' ok':error?' bad':'');
+}
+function feedback(message,error=false){
+ if(output)return;$('save-feedback').textContent=message;$('save-feedback').classList.toggle('bad',error);
+}
+async function api(method='GET',action,more={}){
+ const began=Date.now(),ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),8500);
+ try{
+  const r=await fetch(new URL('/api/room',API_ORIGIN),{method,credentials:'omit',cache:'no-store',headers:{'X-Draw-Key':key,'X-Draw-Role':output?'view':'edit','Content-Type':'application/json'},body:method==='POST'?JSON.stringify({action,rev,...more}):undefined,signal:ctrl.signal});
+  const result=await r.json();
+  if(Number.isFinite(result.serverTime))offset=result.serverTime-(began+Date.now())/2;
+  if(!r.ok){const e=Error(result.error||'서버 연결 오류');e.status=r.status;e.packet=result;throw e}
+  return result;
+ }finally{clearTimeout(timer)}
+}
+function addr(kind){
+ const u=new URL(location.pathname,location.origin);
+ if(kind==='view'){u.searchParams.set('obs','overlay');u.searchParams.set('v','4');u.hash='view='+readKey}
+ else u.hash='edit='+key;
+ return u.href;
+}
+async function copy(kind){if(!connected||!readKey)return;const u=addr(kind);try{await navigator.clipboard.writeText(u);notify(kind==='view'?'OBS 출력 주소를 복사했습니다.':'관리 주소를 복사했습니다.')}catch{window.prompt('주소를 복사하세요.',u)}}
+function updateButtons(){
+ if(output)return;
+ const valid=draft.length>0&&draft.every(r=>r.label.trim()&&r.label.trim().length<=42&&Number.isInteger(r.weight)&&r.weight>=0&&r.weight<=10000);
+ const total=draft.reduce((a,r)=>a+(Number.isInteger(r.weight)?r.weight:0),0);
+ $('draw').disabled=busy||!connected||active()||!valid||total!==10000;
+ $('draw').querySelector('span:last-child').textContent=active()?'뽑기 진행 중…':busy?'처리 중…':'뽑기 돌리기';
+ $('save').disabled=busy||!connected||!dirty||!valid;
+ $('copy-observer').disabled=!connected||!readKey;
+ $('open-observer').disabled=!connected||!readKey;
+ $('copy-editor').disabled=!connected||!readKey;
+ $('open-github').hidden=external;
+ $('open-github').disabled=!connected||!readKey;
+ $('clear-result').disabled=busy||!connected||active()||!state.event;
+ $('clear-history').disabled=busy||!connected||active()||!state.history?.length;
+ $('add-item').disabled=draft.length>=30;
+ $('normalize').disabled=draft.length===0||busy;
+ routeControl.disabled=busy||active();
+ $('preview-sound').disabled=busy||active();
+}
+function updateProbability(){
+ if(output)return;
+ const valid=draft.every(r=>Number.isInteger(r.weight)&&r.weight>=0&&r.weight<=10000);
+ const total=draft.reduce((a,r)=>a+(Number.isInteger(r.weight)?r.weight:0),0);
+ $('total').textContent=percent(total);$('total').classList.toggle('bad',total!==10000||!valid);
+ $('probability-note').textContent=!valid?'각 확률을 0~100 사이 숫자로 입력해 주세요.':total===10000?'확률 합계가 100%입니다. 0%인 메뉴는 당첨되지 않습니다.':total>10000?'합계가 100%를 초과했습니다.':'합계가 100%가 되도록 조정하세요.';
+ $('probability-note').classList.toggle('bad',!valid||total!==10000);
+ $('distribution').replaceChildren();
+ for(const [i,r] of draft.entries())if(r.weight>0){const s=document.createElement('span');s.style.width=(r.weight/Math.max(10000,total)*100)+'%';s.style.background=colors[i%colors.length];s.title=r.label+' · '+percent(r.weight);$('distribution').append(s)}
+ updateButtons();
+}
+function markDirty(){dirty=true;feedback('변경 사항이 있습니다. 저장하거나 뽑으면 자동으로 반영됩니다.');updateProbability()}
+function renderMenus(){
+ if(output)return;
+ const items=$('items');items.replaceChildren();
+ draft.forEach((r,i)=>{
+  const row=document.createElement('div');row.className='menu-row';
+  const name=document.createElement('input');name.type='text';name.maxLength=42;name.value=r.label;name.placeholder='예: 산타걸 애교';name.setAttribute('aria-label','메뉴 '+(i+1)+' 이름');
+  name.addEventListener('input',()=>{r.label=name.value;markDirty()});
+  const pct=document.createElement('input');pct.type='number';pct.min='0';pct.max='100';pct.step='.01';pct.inputMode='decimal';pct.value=Number.isInteger(r.weight)?String(r.weight/100):'';pct.setAttribute('aria-label','메뉴 '+(i+1)+' 확률');
+  pct.addEventListener('input',()=>{let n=pct.valueAsNumber;let bp=Math.round(n*100);r.weight=Number.isFinite(n)&&n>=0&&n<=100&&Math.abs(n*100-bp)<.0001?bp:null;markDirty()});
+  const remove=document.createElement('button');remove.className='remove';remove.type='button';remove.title='삭제';remove.setAttribute('aria-label','메뉴 '+(i+1)+' 삭제');remove.textContent='×';remove.disabled=draft.length<2;remove.onclick=()=>{draft.splice(i,1);dirty=true;renderMenus();feedback('변경 사항이 있습니다.')};
+  row.append(name,pct,remove);items.append(row);
+ });updateProbability();
+}
+function renderHistory(){
+ if(output)return;
+ const visible=(state.history||[]).filter(r=>r.revealAt<=now());
+ const fingerprint=JSON.stringify(visible.map(r=>r.id));
+ if(lastHistory===fingerprint)return;lastHistory=fingerprint;
+ $('history-count').textContent=(state.count||0)+'회 뽑기';
+ $('history-list').replaceChildren();
+ if(!visible.length){const p=document.createElement('p');p.className='hint';p.textContent='아직 당첨 내역이 없습니다.';$('history-list').append(p)}
+ for(const r of visible){const div=document.createElement('div');div.className='history-chip';const name=document.createElement('strong'),chance=document.createElement('small');name.textContent=r.label;chance.textContent=percent(r.weight);div.append(name,chance);$('history-list').append(div)}
+}
+function setPhase(phase,event){
+ const stamp=(event?.id||'none')+':'+phase;
+ if(lastPhase!==stamp){
+  lastPhase=stamp;const stage=$('stage');
+  stage.classList.remove('drawing','revealed');
+  $('idle-result').hidden=phase!=='idle';
+  $('drawing-result').hidden=phase!=='drawing'&&phase!=='waiting';
+  $('reveal').hidden=phase!=='revealed';
+  if(phase==='drawing'){
+   // Seeking avoids replaying from the beginning when an OBS client receives a later poll.
+   stage.style.setProperty('--seek',-Math.max(0,now()-event.startAt)/1000+'s');
+   void stage.offsetWidth;stage.classList.add('drawing');playEventSound(event)
+  }
+  if(phase==='revealed'){
+   $('winner').textContent=event.label;void stage.offsetWidth;stage.classList.add('revealed');playEventSound(event);
+  }
+ }
+ updateButtons();renderHistory();
+}
+function syncAnimation(){
+ clearTimeout(phaseTimer);
+ const event=state.event;
+ if(!event){setPhase('idle');return}
+ const t=now();
+ if(t<event.startAt){setPhase('waiting',event);phaseTimer=setTimeout(syncAnimation,Math.max(25,event.startAt-t));}
+ else if(t<event.revealAt){setPhase('drawing',event);phaseTimer=setTimeout(syncAnimation,Math.max(25,event.revealAt-t));}
+ else setPhase('revealed',event);
+}
+function receive(packet,replaceDraft=false){
+ if(!packet?.state)return;
+ const changed=rev!==packet.rev;rev=packet.rev;readKey=packet.read||readKey;state=packet.state;
+ connected=true;status('클라우드 연결됨',true);if(output)$('overlay-error').textContent='';
+ if(!output&&Array.isArray(state.menus)){
+  if(replaceDraft||(!dirty&&(changed||!draft.length))){draft=clone(state.menus);dirty=false;renderMenus()}
+  $('history-count').textContent=(state.count||0)+'회 뽑기';
+ }
+ syncAnimation();updateButtons();
+}
+async function poll(){
+ if(polling)return;polling=true;
+ if(!busy&&validKey(key)){
+  try{receive(await api())}
+  catch(e){
+   if(!output&&e.status===404){
+    try{receive(await api('POST','create'),true);feedback('클라우드 저장 완료 · OBS 출력 주소를 복사하세요.')}
+    catch(err){connected=false;status('연결 재시도 중',false,true);feedback(err.message,true);updateButtons()}
+   }else{connected=false;status('연결 재시도 중',false,true);updateButtons();if(!output)feedback(e.message,true);else if(e.status===404)$('overlay-error').textContent='유효한 OBS 출력 주소인지 확인해 주세요.'}
+  }
+ }
+ polling=false;setTimeout(poll,output?600:1400);
+}
+async function init(){
+ if(!validKey(key)){
+  if(output){$('overlay-error').textContent='관리 화면에서 OBS 출력 주소를 새로 복사하세요.';return}
+ }
+ if(!output){renderMenus();busy=true;updateButtons();
+  try{const r=await api('POST','create');receive(r,true);feedback('클라우드 저장 완료 · OBS 출력 주소를 복사하세요.')}
+  catch(e){status('연결 실패',false,true);feedback(e.message,true);notify(e.message,true)}
+  finally{busy=false;updateButtons()}
+ }
+ poll();
+}
+async function command(action){
+ if(output||busy||!connected)return;busy=true;updateButtons();
+ const menus=clone(draft).map(r=>({...r,label:r.label.trim()}));
+ try{
+  const p=await api('POST',action,{...(action==='save'||action==='draw'?{menus}:{}),...(action==='draw'?{soundRoute}:{})});
+  if(action==='draw'&&p.state?.event?.soundRoute==='editor')ownSoundEvent=p.state.event.id;
+  if(action==='save'||action==='draw')dirty=false;
+  receive(p,action==='save'||action==='draw');
+  feedback(action==='draw'?'뽑기 결과가 OBS에 동기화됩니다.':action==='save'?'확률과 메뉴가 저장되었습니다.':'변경 완료');
+  if(action==='save')notify('메뉴와 확률을 저장했습니다.');
+ }catch(e){if(e.packet?.state)receive(e.packet,false);feedback(e.message,true);notify(e.message,true)}
+ finally{busy=false;updateButtons()}
+}
+if(!output){
+ $('preview-sound').onclick=()=>{
+  if(!sfx.paused){sfx.pause();sfx.currentTime=0;$('preview-sound').textContent='효과음 미리 듣기';return;}
+  sfx.volume=1;sfx.currentTime=0;
+  sfx.play().then(()=>{$('preview-sound').textContent='미리 듣기 중지'}).catch(()=>notify('효과음을 재생하지 못했습니다.',true));
+ };
+ $('add-item').onclick=()=>{if(draft.length>=30)return;draft.push({id:uid(),label:'',weight:0});dirty=true;renderMenus();$('items').lastElementChild?.querySelector('input')?.focus();feedback('새 메뉴를 입력한 뒤 확률을 설정하세요.')};
+ $('normalize').onclick=()=>{
+  if(!draft.length)return;
+  const w=draft.map(r=>Number.isInteger(r.weight)&&r.weight>=0?r.weight:0),sum=w.reduce((a,b)=>a+b,0);
+  const fractions=w.map(v=>sum?v/sum*10000:10000/w.length),bp=fractions.map(Math.floor);
+  let left=10000-bp.reduce((a,b)=>a+b,0);
+  fractions.map((v,i)=>({i,f:v-bp[i]})).sort((a,b)=>b.f-a.f).forEach(x=>{if(left>0){bp[x.i]++;left--}});
+  draft.forEach((r,i)=>r.weight=bp[i]);dirty=true;renderMenus();feedback('입력한 비율을 유지해 합계를 100%로 맞췄습니다.');
+ };
+ $('save').onclick=()=>command('save');$('draw').onclick=()=>{if(soundRoute==='editor')primeAudio();else{sfx.pause();$('preview-sound').textContent='효과음 미리 듣기'}command('draw')};
+ $('clear-result').onclick=()=>command('clear');
+ $('clear-history').onclick=()=>{if(confirm('저장된 당첨 내역을 초기화할까요?'))command('history')};
+ $('copy-observer').onclick=()=>copy('view');$('copy-editor').onclick=()=>copy('edit');
+ $('open-observer').onclick=()=>{if(connected&&readKey)window.open(addr('view'),'_blank','noopener,noreferrer')};
+ $('open-github').onclick=()=>{if(connected&&readKey){const u=new URL(GITHUB_PAGE);u.hash='edit='+key;window.open(u.href,'_blank','noopener,noreferrer')}};
+ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+}
+init();
+
+</script>
+</body></html>
