@@ -44,6 +44,14 @@
 #sound-route{font:inherit;color:#f8f1dc;background:#112b21;border:1px solid #3c6651;border-radius:7px;padding:8px 10px;max-width:100%}
 .sound-controls #sound-status{flex-basis:100%;margin:0}
 
+#batch{border:0;margin:0 5%;padding:0;min-width:0}
+#batch legend{font-weight:700;margin-bottom:8px}
+#batch div,.batch-info{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#batch button{padding:9px 12px}
+#times{background:#0b2019;border:1px solid #567763;border-radius:8px;color:#fff6df;width:85px;padding:9px;font-size:16px}
+.batch-info{margin:10px 5%;justify-content:space-between;color:var(--gold);font-size:14px}
+.controls.running :is(.items,#add-item,#save,#normalize,#clear-history,#clear-result){opacity:.65}
+
 </style></head>
 <body>
 <header class="topbar admin-only">
@@ -76,6 +84,9 @@
   <div id="items" class="items"></div>
   <div class="probability"><div class="probability-head"><span>확률 합계</span><strong id="total">100%</strong></div><div class="track" id="distribution" aria-label="확률 분포"></div><p id="probability-note" class="hint"></p></div>
   <div class="actions"><button id="normalize" class="button secondary">100%로 맞추기</button><button id="save" class="button secondary" disabled>설정 저장</button></div>
+  <fieldset id="batch"><legend>뽑기 횟수</legend><div><input aria-label="뽑기 횟수" type="number" min="1" max="100" step="1" value="1" id="times">회
+  <button type="button" class="button secondary">1회</button><button type="button" class="button secondary">5회</button><button type="button" class="button secondary">10회</button><button type="button" class="button secondary">11회</button></div></fieldset>
+  <div class="batch-info"><span id="progress" role="status">1~100회 입력 가능</span><button hidden id="stop" class="button quiet">다음 뽑기 중지</button></div>
   <button id="draw" class="button draw" disabled><span class="draw-icon" aria-hidden="true">✦</span><span>뽑기 돌리기</span></button>
   <div class="sound-controls"><label class="sound-route-label" for="sound-route">효과음 출력<select id="sound-route"><option value="editor">관리 화면 (데스크톱 오디오)</option><option value="obs">OBS 브라우저 소스</option></select></label><button id="preview-sound" class="button secondary" type="button">효과음 미리 듣기</button><span id="sound-status" aria-live="polite">관리 화면에서 자동 재생 · OBS 데스크톱 오디오를 켜 주세요.</span></div>
   <p id="save-feedback" class="hint" aria-live="polite">처음 접속할 때 자동으로 전용 뽑기방이 생성됩니다.</p>
@@ -198,17 +209,19 @@ async function api(method='GET',action,more={}){
 }
 function addr(kind){
  const u=new URL(location.pathname,location.origin);
- if(kind==='view'){u.searchParams.set('obs','overlay');u.searchParams.set('v','4');u.hash='view='+readKey}
+ if(kind==='view'){u.searchParams.set('obs','overlay');u.searchParams.set('v','5');u.hash='view='+readKey}
  else u.hash='edit='+key;
  return u.href;
 }
 async function copy(kind){if(!connected||!readKey)return;const u=addr(kind);try{await navigator.clipboard.writeText(u);notify(kind==='view'?'OBS 출력 주소를 복사했습니다.':'관리 주소를 복사했습니다.')}catch{window.prompt('주소를 복사하세요.',u)}}
+let running=false,stopNext=false;
+const countInput=()=>$('times').valueAsNumber;
 function updateButtons(){
  if(output)return;
  const valid=draft.length>0&&draft.every(r=>r.label.trim()&&r.label.trim().length<=42&&Number.isInteger(r.weight)&&r.weight>=0&&r.weight<=10000);
  const total=draft.reduce((a,r)=>a+(Number.isInteger(r.weight)?r.weight:0),0);
- $('draw').disabled=busy||!connected||active()||!valid||total!==10000;
- $('draw').querySelector('span:last-child').textContent=active()?'뽑기 진행 중…':busy?'처리 중…':'뽑기 돌리기';
+ $('draw').disabled=running||!$('times').validity.valid||!Number.isInteger(countInput())||busy||!connected||active()||!valid||total!==10000;
+ $('draw').querySelector('span:last-child').textContent=active()?'뽑기 진행 중…':busy?'처리 중…':running?'연속 뽑기 중…':countInput()>1?countInput()+'회 뽑기':'뽑기 돌리기';
  $('save').disabled=busy||!connected||!dirty||!valid;
  $('copy-observer').disabled=!connected||!readKey;
  $('open-observer').disabled=!connected||!readKey;
@@ -219,8 +232,11 @@ function updateButtons(){
  $('clear-history').disabled=busy||!connected||active()||!state.history?.length;
  $('add-item').disabled=draft.length>=30;
  $('normalize').disabled=draft.length===0||busy;
- routeControl.disabled=busy||active();
- $('preview-sound').disabled=busy||active();
+ routeControl.disabled=running||busy||active();
+ $('batch').disabled=running||busy||active();
+ $('items').inert=running||busy;
+ for(const id of ['add-item','normalize','clear-result','clear-history','save'])if(running||busy)$(id).disabled=true;
+ $('preview-sound').disabled=running||busy||active();
 }
 function updateProbability(){
  if(output)return;
@@ -328,7 +344,7 @@ async function command(action){
   if(action==='save'||action==='draw')dirty=false;
   receive(p,action==='save'||action==='draw');
   feedback(action==='draw'?'뽑기 결과가 OBS에 동기화됩니다.':action==='save'?'확률과 메뉴가 저장되었습니다.':'변경 완료');
-  if(action==='save')notify('메뉴와 확률을 저장했습니다.');
+  if(action==='save')notify('메뉴와 확률을 저장했습니다.');return p.state.event;
  }catch(e){if(e.packet?.state)receive(e.packet,false);feedback(e.message,true);notify(e.message,true)}
  finally{busy=false;updateButtons()}
 }
@@ -347,13 +363,43 @@ if(!output){
   fractions.map((v,i)=>({i,f:v-bp[i]})).sort((a,b)=>b.f-a.f).forEach(x=>{if(left>0){bp[x.i]++;left--}});
   draft.forEach((r,i)=>r.weight=bp[i]);dirty=true;renderMenus();feedback('입력한 비율을 유지해 합계를 100%로 맞췄습니다.');
  };
- $('save').onclick=()=>command('save');$('draw').onclick=()=>{if(soundRoute==='editor')primeAudio();else{sfx.pause();$('preview-sound').textContent='효과음 미리 듣기'}command('draw')};
+ $('save').onclick=()=>command('save');const updateCount=()=>{
+  const n=countInput();
+  $('progress').textContent=Number.isInteger(n)&&n>=1&&n<=100?(n===1?'1~100회 입력 가능':'연속 뽑기 중 관리 창을 열어 두세요.'):'1~100 사이의 정수를 입력하세요.';
+  updateButtons();
+ };
+ $('times').oninput=updateCount;
+ for(const btn of $('batch').querySelectorAll('button'))btn.onclick=()=>{$('times').value=parseInt(btn.textContent,10);updateCount()};
+ $('stop').onclick=()=>{stopNext=true;$('stop').hidden=true;$('progress').textContent='현재 회차 후 중지합니다.'};
+ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ $('draw').onclick=async()=>{
+  if(running||$('draw').disabled)return;
+  const n=countInput();if(!Number.isInteger(n)||n<1||n>100)return;
+  running=true;stopNext=false;$('stop').hidden=n===1;
+  if(soundRoute==='editor')primeAudio();else{sfx.pause();$('preview-sound').textContent='효과음 미리 듣기'}
+  let completed=0;
+  try{
+   while(completed<n&&!stopNext){
+    $('progress').textContent=(completed+1)+' / '+n+'회 진행 중';
+    const event=await command('draw');
+    if(!event)break;
+    while(now()<event.revealAt)await delay(Math.max(30,event.revealAt-now()+20));
+    completed++;
+    if(completed<n&&!stopNext)await delay(1800);
+    if(state.event?.id!==event.id||!connected)break;
+   }
+  }finally{
+   running=false;$('stop').hidden=true;
+   $('progress').textContent=completed+' / '+n+(completed===n?'회 완료':'회 확인 · 중지됨');
+   updateButtons();
+  }
+ };
  $('clear-result').onclick=()=>command('clear');
  $('clear-history').onclick=()=>{if(confirm('저장된 당첨 내역을 초기화할까요?'))command('history')};
  $('copy-observer').onclick=()=>copy('view');$('copy-editor').onclick=()=>copy('edit');
  $('open-observer').onclick=()=>{if(connected&&readKey)window.open(addr('view'),'_blank','noopener,noreferrer')};
  $('open-github').onclick=()=>{if(connected&&readKey){const u=new URL(GITHUB_PAGE);u.hash='edit='+key;window.open(u.href,'_blank','noopener,noreferrer')}};
- window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+ window.addEventListener('beforeunload',e=>{if(dirty||running){e.preventDefault();e.returnValue=''}});
 }
 init();
 
